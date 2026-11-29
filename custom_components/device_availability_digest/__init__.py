@@ -37,6 +37,7 @@ from .model import (
 from .history import DiagnosticHistory
 from .diagnostics_api import ws_get_history
 from .stale_monitor import StaleSensorMonitor
+from .stale_logic import nonphysical_measurement
 from .stale_logic import is_pm25
 
 _LOGGER = logging.getLogger(__name__)
@@ -341,6 +342,7 @@ class AvailabilityDigest:
             state = self.hass.states.get(cached)
             if (entry is not None and entry.disabled_by is None
                     and state is not None and not is_link_speed_entity(cached)
+                    and not nonphysical_measurement(cached, getattr(state, "name", ""), dict(state.attributes))
                     and (not is_diagnostic_entity(getattr(entry, "entity_category", None))
                          or self._is_cloud(cached, dict(state.attributes))
                          or cached in self.connectivity_entities)):
@@ -360,6 +362,8 @@ class AvailabilityDigest:
             if domain not in DOMAINS:
                 continue
             state = self.hass.states.get(eid)
+            if state and nonphysical_measurement(eid, getattr(state, "name", ""), dict(state.attributes)):
+                continue
             is_cloud = domain == "binary_sensor" and self._is_cloud(
                 eid, dict(state.attributes) if state else {}
             )
@@ -398,7 +402,8 @@ class AvailabilityDigest:
     def _monitored(self, eid: str, attrs: dict) -> bool:
         entry = entity_registry.async_get(self.hass).async_get(eid)
         if (entry is None or entry.disabled_by is not None
-                or is_link_speed_entity(eid)):
+                or is_link_speed_entity(eid)
+                or nonphysical_measurement(eid, attrs.get("friendly_name", ""), attrs)):
             return False
         did = entry.device_id
         if self._ignored(eid, did):

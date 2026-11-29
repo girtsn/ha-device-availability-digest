@@ -14,6 +14,7 @@ ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "custom_components" / "device_availability_digest" / "__init__.py"
 sys.path.insert(0, str(SOURCE.parent))
 from model import AvailabilityState, is_diagnostic_entity, is_link_speed_entity
+from stale_logic import nonphysical_measurement
 
 
 def method(name):
@@ -24,6 +25,7 @@ def method(name):
         "entity_registry": SimpleNamespace(async_get=lambda hass: hass.registry),
         "is_link_speed_entity": is_link_speed_entity,
         "is_diagnostic_entity": is_diagnostic_entity,
+        "nonphysical_measurement": nonphysical_measurement,
     }
     exec(compile(ast.fix_missing_locations(ast.Module(body=[fn], type_ignores=[])), str(SOURCE), "exec"), env)
     return env[name]
@@ -91,6 +93,7 @@ class RetiredIncidentTests(unittest.TestCase):
         self.assertFalse(monitored(monitor, "sensor.deleted", {}))
         self.assertTrue(monitored(monitor, "binary_sensor.api", {}))
         self.assertTrue(monitored(monitor, "sensor.real", {}))
+        self.assertFalse(monitored(monitor, "sensor.real", {"measurement_role":"derived"}))
 
 
 if __name__ == "__main__":
