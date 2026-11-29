@@ -31,6 +31,25 @@ EXCLUDED_MEANING_PARTS = (
 )
 
 
+def nonphysical_measurement(entity_id, name, attrs):
+    """Analytical values must not represent physical device availability."""
+    if not entity_id.startswith(("sensor.", "number.")):
+        return False
+    if (attrs.get("measurement_role") in ("derived", "conditional", "configuration", "aggregate")
+            or attrs.get("is_physical_measurement") is False
+            or attrs.get("feature") in ("tado_x_household_optimisation", "tado_x_device_offset_history",
+                                        "tado_x_room_temperature_method", "tado_x_device_temperature_offset")):
+        return True
+    label = re.sub(r"[^a-z0-9]+", " ", f"{entity_id} {name}".casefold())
+    return any(part in label for part in (
+        "independent reference temperature", "temperature sensor spread", "temperature spread",
+        "temperature discrepancy", "temperature deficit", "temperature difference",
+        "temperature offset", "offset history", "heating target temperature history",
+        "high heating demand percentage", "heating demand above reference target percentage",
+        "flow adaptation enabled percentage", "optimised heating flow limit", "optimized heating flow limit",
+    ))
+
+
 def is_operational_value(entity_id: str, friendly_name: str = "",
                          original_name: str = "") -> bool:
     """Recognize status/configuration values using both IDs and HA names.
@@ -191,6 +210,8 @@ def eligible_measurement(
     original_name: str = "",
 ) -> bool:
     """Conservative automatic selection; explicit include overrides defaults."""
+    if nonphysical_measurement(entity_id, f"{friendly_name} {original_name}", attributes):
+        return False
     if "stale_monitor_ignore" in labels:
         return False
     if "stale_monitor_include" in labels:

@@ -234,3 +234,11 @@ class StaleLogicTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+class AnalyticalMeasurementTests(unittest.TestCase):
+    def test_derived_values_never_monitored_even_when_unavailable(self):
+        for name in ("temperature_deficit","temperature_discrepancy","independent_reference_temperature","temperature_offset_history","temperature_sensor_spread","high_heating_demand_percentage"):
+            for state in ("0","-1.63","22","unavailable"):
+                self.assertFalse(eligible_measurement("sensor."+name,state,{"unit_of_measurement":"°C","state_class":"measurement"},True,None,{"stale_monitor_include"}))
+        self.assertFalse(eligible_measurement("sensor.renamed","unavailable",{"feature":"tado_x_household_optimisation"},True,None,set()))
+        self.assertTrue(eligible_measurement("sensor.physical_temperature","unavailable",{"device_class":"temperature"},True,None,set()))
