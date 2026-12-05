@@ -194,6 +194,37 @@ class AvailabilityDiagnosticsManagedPanel extends HTMLElement{
       if(this._reloadQueued){this._reloadQueued=false;this._load();}
     }
   }
+  _exportControl(){
+    const wrap=E("div"),button=this._btn(this._exportBusy?"Preparing JSON export…":"Download JSON",false,()=>this._downloadJson());
+    button.disabled=!!this._exportBusy;const status=E("span",this._exportMessage||"","muted small");status.setAttribute("role","status");wrap.append(button,status);return wrap;
+  }
+  async _downloadJson(){
+    if(this._exportBusy||!this._hass?.callWS||!this._range)return;
+    const range={...this._range},hass=this._hass;this._exportBusy=true;this._exportMessage="Preparing JSON export…";this._render();
+    try{
+      const start=Date.parse(range.start),end=Math.min(Date.parse(range.end),Date.now());
+      if(!Number.isFinite(start)||!Number.isFinite(end)||start>=end)throw Error("No elapsed time in selected period.");
+      const observed=new Date(end).toISOString(),zone=hass.config?.time_zone||"UTC";
+      const day=value=>{const parts=new Intl.DateTimeFormat("en-CA",{timeZone:zone,year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(new Date(value));const p=Object.fromEntries(parts.map(x=>[x.type,x.value]));return p.year+"-"+p.month+"-"+p.day;};
+      const filename="device-availability-digest"+"_"+day(start)+"_to_"+day(Date.parse(range.end)-1)+".json";
+      const base={schema_version:1,integration:"device_availability_digest",integration_version:version,exported_at:new Date().toISOString(),timezone:zone,period:{start:range.start,end_exclusive:range.end,observed_end_exclusive:observed}};
+      const result=await hass.callWS({type:"device_availability_digest/history",start_time:range.start,end_time:range.end,limit:5000});
+      let modeHistory=[],modeStatus="not_available";
+      if(hass.states?.["sensor.home_presence"]){try{const data=await hass.callWS({type:"history/history_during_period",start_time:range.start,end_time:observed,entity_ids:["sensor.home_presence"],include_start_time_state:true,significant_changes_only:true,minimal_response:true,no_attributes:true});modeHistory=data?.["sensor.home_presence"]||[];modeStatus="fulfilled";}catch(e){modeStatus="rejected";}}
+      const events=(result.events||[]).filter(e=>Date.parse(e.at)>=start&&Date.parse(e.at)<end);
+      const counts={};for(const e of events){const key=e.kind||"unknown";counts[key]=(counts[key]||0)+1;}
+      const payload={period:{...base.period,resolution:"event"},events,statistics:{home_presence:modeHistory},summary:{event_counts_by_kind:counts},current_state:{active:result.active,pending:result.pending,presence:result.presence,source_last_home:result.source_last_home,stale:result.stale},coverage:{event_retention_days:result.retention_days||90,event_limit:5000,events_returned:events.length,home_presence_history_status:modeStatus,home_presence_rows:modeHistory.length},limitations:["Current active outages, stale readings and last-home observations are not historical snapshots.","Events are subject to 90-day / 5000-row retention. Presence is Recorder-backed and may have gaps."]};
+      // Omit notification transport details and obvious private identifiers.
+      const json=JSON.stringify({...base,...payload},(key,value)=>{
+        if(/^(?:password|token|access_token|refresh_token|api_key|local_key|authorization|latitude|longitude|ip|host|mac|last_error|error|last_target|notification_target|recipient|notify_entity|email_address)$/i.test(key))return undefined;
+        return typeof value==="string"?value.replace(/\b(?:\d{1,3}\.){3}\d{1,3}\b/g,"[redacted IP]").replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi,"[redacted email]"):value;
+      },2);
+      const url=URL.createObjectURL(new Blob([json],{type:"application/json"})),a=document.createElement("a");a.href=url;a.download=filename;document.body.append(a);
+      try{a.click();}finally{a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);}
+      this._exportMessage="Download started: "+filename;
+    }catch(e){this._exportMessage="Export failed: "+String(e?.message||e);}
+    finally{this._exportBusy=false;this._render();}
+  }
   async _loadModeHistory(){
     if(!this.isConnected||!this._hass?.callWS)return;
     const start=Date.parse(this._range.start);
@@ -660,7 +691,7 @@ class AvailabilityDiagnosticsManagedPanel extends HTMLElement{
         this._search="";
         this._load();
       });
-      toolbar.append(picker);
+      toolbar.append(picker,this._exportControl());
     }else{
       toolbar.append(E("span",this._pickerError?
         "Date selector could not load: "+this._pickerError:
