@@ -1,5 +1,11 @@
 # Device Availability Digest
 
+## v0.3.23 — 20-minute general confirmation
+
+The default confirmation delay is now **20 minutes** for ordinary devices and API checks. The fixed digest window still defaults to **20 minutes**. The first alert goes out on confirmation when no other outage has already triggered an alert in that window. The tado radiator valve minimum remains **60 minutes**.
+
+On the first upgrade, a saved general delay of 5 minutes changes to 20. This includes an explicitly chosen 5 because older entries did not record how the value was chosen. Other delays, custom windows and valve settings are preserved. To restore the previous timing, set **Offline confirmation delay** to 5 in **Configure** after the upgrade. This choice survives restarts.
+
 ## v0.3.22 — tado radiator valve alerts
 
 The monitor now waits at least **60 minutes** before confirming a tado radiator valve connection outage. The Availability dashboard shows the effective delay for each pending item. A brief interruption still appears in diagnostic history without opening an email window. A disconnection alone does not identify a firmware update.
@@ -29,12 +35,12 @@ of `sensor.home_presence`.
 
 Home Assistant integration that detects device disconnections, confirms them after a delay, and prevents a flood of individual notifications during network updates.
 
-**Status: v0.3.16 HACS/Marketplace custom-repository release.** The restart-safe state machine has automated tests; the complete integration still needs an end-to-end test on a live Home Assistant instance before critical use.
+The restart-safe state machine has automated tests. Verify end-to-end delivery on your own Home Assistant instance before relying on alerts.
 
 ## Features
 
-- **Five-minute confirmation (configurable):** skip brief offline glitches.
-- **20-minute fixed digest window (configurable):** first confirmed outage generates a single immediate alert; subsequent confirmed outages and recoveries go into one summary email at the deadline.
+- **Configurable confirmation delay** defaults to 20 minutes to filter brief interruptions.
+- **Configurable digest window** defaults to 20 minutes. The first confirmed outage generates a single immediate alert. The summary includes all confirmed outages and recoveries in the window.
 - **Persistent restart-safe state:** pending outages, active outages, the window deadline and queued events are stored in Home Assistant's local `.storage` through atomic writes.
 - **Recovery-only summaries:** when an outage recovers after its original summary, include the recovery in the next digest; do not send a misleading individual recovery email.
 - **Auto-select one representative entity per registered device** and prefer standard `binary_sensor` entities whose `device_class` is `connectivity`. Supports manual connectivity overrides.
@@ -291,7 +297,7 @@ This repository is public but is **not** part of the default catalogue.
 2. Install **Device Availability Digest**, then restart Home Assistant so its Python integration loads.
 3. **Disable your older device offline/recovered email automations before enabling this integration** to prevent duplicate alerts.
 4. Go to **Settings → Devices & services → Add integration → Device Availability Digest**.
-5. Confirm the suggested `notify.*` entity and the default five-minute and 20-minute settings. Change advanced options later via **Configure**.
+5. Confirm the suggested `notify.*` entity, 20-minute general delay and 20-minute digest window. Change advanced options later via **Configure**.
 
 If the repository does not appear in the custom repository list on your HA version, use manual installation: copy `custom_components/device_availability_digest/` to `/config/custom_components/device_availability_digest/`, restart HA, then add the integration from Devices & services.
 
@@ -313,7 +319,7 @@ For precise per-home overrides, optionally put a JSON file named `/config/device
 ```json
 {
   "notify_entity": "notify.my_email",
-  "offline_minutes": 5,
+  "offline_minutes": 20,
   "tado_valve_minimum_minutes": 60,
   "window_minutes": 20,
   "auto_exclude_tvs": true,
@@ -330,10 +336,11 @@ For precise per-home overrides, optionally put a JSON file named `/config/device
 
 ## How the emails work
 
-For an outage confirmed at **12:05** after the device began failing at 12:00:
-- **12:05** — first email: `[HASS] OFFLINE: device name`.
-- **12:05–12:25** — additional offline/recovered events get recorded, not separately emailed.
-- **12:25** — one email: `[HASS] AVAILABILITY SUMMARY`, listing event times, areas, entity IDs and remaining unresolved incidents.
+Suppose an ordinary device disconnects at 12:00 with the default settings and no open digest.
+
+- At **12:20** the monitor sends the first OFFLINE email if the device is still disconnected.
+- From **12:20 to 12:40** it groups further confirmed outages and recoveries in the same window.
+- At **12:40** the summary lists event times, areas, entity IDs and any unresolved incidents.
 
 The periodic check runs roughly every 30 seconds. A device that went offline and recovered in under the confirmation delay produces neither an OFFLINE nor a RECOVERED email.
 
@@ -354,7 +361,7 @@ python -m compileall -q custom_components tests
 python -m unittest discover -s tests -p 'test_*.py' -v
 ```
 
-For a live smoke test: disconnect a non-critical sensor for more than five minutes, reconnect during the digest window, and verify one immediate email followed by one consolidated summary. Repeat with an HA restart while the batch remains open. Avoid testing by disconnecting safety-critical devices while active.
+To check delivery, use a non-critical test entity or observe a natural outage. Confirm that the pending row shows the expected delay. After confirmation, check for one alert and a consolidated summary at the window deadline. A restart during an open window should preserve its deadline.
 
 ## Issues and license
 

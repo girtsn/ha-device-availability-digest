@@ -53,6 +53,7 @@ def _read_private_profile(filepath: str) -> dict[str, Any]:
 
 
 from .const import (
+    CONFIG_ENTRY_MINOR_VERSION,
     CONF_AUTO_EXCLUDE_TVS,
     CONF_AUTO_EXCLUDE_CAST,
     CONF_CONNECTIVITY_ENTITIES,
@@ -155,6 +156,7 @@ class AvailabilityDigestConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     """Register one instance of the local monitor."""
 
     VERSION = 1
+    MINOR_VERSION = CONFIG_ENTRY_MINOR_VERSION
 
     async def async_step_user(self, user_input: dict | None = None):
         """Prefill the three essential fields; advanced options are editable later."""

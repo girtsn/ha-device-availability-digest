@@ -21,11 +21,13 @@ MIN = timedelta(minutes=1)
 VALVE = "binary_sensor.renamed"
 
 
-def monitor_class():
+def monitor_methods():
     """Load production methods without requiring a Home Assistant install in CI."""
     tree = ast.parse((ROOT / "__init__.py").read_text())
     cls = next(node for node in tree.body if isinstance(node, ast.ClassDef)
                and node.name == "AvailabilityDigest")
+    migrate = next(node for node in tree.body if isinstance(node, ast.AsyncFunctionDef)
+                   and node.name == "async_migrate_entry")
     env = {
         **vars(const), "asyncio": asyncio, "timedelta": timedelta, "parse": parse,
         "format_subject": format_subject, "AvailabilityState": AvailabilityState,
@@ -33,11 +35,50 @@ def monitor_class():
         "entity_registry": SimpleNamespace(async_get=lambda hass: hass.entities),
         "device_registry": SimpleNamespace(async_get=lambda hass: hass.devices),
     }
-    exec(compile(ast.Module(body=[cls], type_ignores=[]), str(ROOT / "__init__.py"), "exec"), env)
-    return env["AvailabilityDigest"]
+    exec(compile(ast.Module(body=[cls, migrate], type_ignores=[]), str(ROOT / "__init__.py"), "exec"), env)
+    return env["AvailabilityDigest"], env["async_migrate_entry"]
 
 
-Monitor = monitor_class()
+Monitor, migrate_entry = monitor_methods()
+
+
+class UpgradeTests(unittest.IsolatedAsyncioTestCase):
+    async def test_migrate_effective_default_only_and_allow_later_five(self):
+        for original, override, expected in (
+            (5, None, 20), (5, 5, 20), (10, 5, 20), (5, 10, 10),
+            (2, None, 2), (90, None, 90), (None, None, 20), ("5", None, 20),
+        ):
+            with self.subTest(data=original, options=override):
+                data = {"window_minutes": 37, "notify_entity": "notify.test"}
+                options = {"tado_valve_minimum_minutes": 0, "stale_monitor_enabled": False}
+                if original is not None:
+                    data["offline_minutes"] = original
+                if override is not None:
+                    options["offline_minutes"] = override
+                entry = SimpleNamespace(version=1, minor_version=1, data=data, options=options)
+                writes = []
+
+                def update(target, **changes):
+                    writes.append(changes)
+                    vars(target).update(changes)
+
+                hass = SimpleNamespace(config_entries=SimpleNamespace(async_update_entry=update))
+                self.assertTrue(await migrate_entry(hass, entry))
+                self.assertEqual(entry.minor_version, 2)
+                self.assertEqual(entry.version, 1)
+                self.assertEqual(entry.data, data if override is not None else
+                                 {**data, "offline_minutes": expected})
+                self.assertEqual(entry.options, options if override is None else
+                                 {**options, "offline_minutes": expected})
+                entry.options["offline_minutes"] = 5
+                self.assertTrue(await migrate_entry(hass, entry))
+                self.assertEqual(len(writes), 1)
+                self.assertEqual(entry.options["offline_minutes"], 5)
+
+    async def test_future_versions_are_not_rewritten(self):
+        for version, minor, supported in ((1, 3, True), (2, 1, False)):
+            entry = SimpleNamespace(version=version, minor_version=minor)
+            self.assertIs(await migrate_entry(None, entry), supported)
 
 
 class ValveDelayTests(unittest.IsolatedAsyncioTestCase):
@@ -48,7 +89,7 @@ class ValveDelayTests(unittest.IsolatedAsyncioTestCase):
             devices=SimpleNamespace(async_get=self.devices.get), states=self.states,
         )
         self.monitor = Monitor(hass, {
-            "notify_entity": "notify.test", "offline_minutes": 5, "window_minutes": 20,
+            "notify_entity": "notify.test", "window_minutes": const.DEFAULT_WINDOW_MINUTES,
             **options,
         })
         self.monitor._monitored = lambda eid, attrs: True
@@ -77,12 +118,12 @@ class ValveDelayTests(unittest.IsolatedAsyncioTestCase):
         ):
             with self.subTest(**overrides):
                 self.add(**overrides)
-                self.assertEqual(monitor.confirmation_delay(VALVE), 5 * MIN)
+                self.assertEqual(monitor.confirmation_delay(VALVE), 20 * MIN)
         self.add(model=" va04 ", translation_key="connection_state", device_class=None)
         self.states[VALVE].attributes.clear()
         self.assertEqual(monitor.confirmation_delay(VALVE), 60 * MIN)
         self.add("sensor.temperature")
-        self.assertEqual(monitor.confirmation_delay("sensor.temperature"), 5 * MIN)
+        self.assertEqual(monitor.confirmation_delay("sensor.temperature"), 20 * MIN)
 
     def test_configurable_minimum_and_longer_general_delay(self):
         for general, minimum, expected in ((5, 0, 5), (5, 30, 30), (90, 60, 90)):
@@ -122,13 +163,45 @@ class ValveDelayTests(unittest.IsolatedAsyncioTestCase):
         self.add("binary_sensor.a", model="Home", scope="main_api")
         self.add("binary_sensor.b", model="Home", scope="settings_api")
         self.add("binary_sensor.c", platform="other")
-        await monitor._tick_locked(START + 5 * MIN)
+        monitor.state = AvailabilityState(json.loads(json.dumps(monitor.state.snapshot())))
+        await monitor._tick_locked(START + 20 * MIN - timedelta(seconds=1))
+        monitor._send.assert_not_awaited()
+        await monitor._tick_locked(START + 20 * MIN)
         self.assertEqual(set(monitor.state.pending), {VALVE})
         self.assertEqual(len(monitor.state.active), 3)
-        self.assertIn("at least 5 minutes", monitor._send.await_args.args[1])
-        await monitor._tick_locked(START + 25 * MIN)
+        self.assertIn("at least 20 minutes", monitor._send.await_args.args[1])
+        self.assertEqual(parse(monitor.state.batch["deadline"]), START + 40 * MIN)
+        await monitor._tick_locked(START + 40 * MIN)
         self.assertIsNone(monitor.state.batch)
         self.assertNotIn(VALVE, monitor._send.await_args.args[1])
         await monitor._tick_locked(START + 60 * MIN)
         self.assertIn(VALVE, monitor.state.active)
         self.assertIn("at least 60 minutes", monitor._send.await_args.args[1])
+
+    async def test_general_recovery_before_twenty_never_opens_a_batch(self):
+        monitor = self.make_monitor()
+        eid = "binary_sensor.other"
+        self.add(eid, platform="other")
+        await monitor._tick_locked(START + 5 * MIN)
+        self.assertIn(eid, monitor.state.pending)
+        monitor.state.observe(eid, "good", {}, START + 19 * MIN, monitor.window)
+        await monitor._tick_locked(START + 20 * MIN)
+        self.assertIsNone(monitor.state.batch)
+        monitor._send.assert_not_awaited()
+
+    async def test_existing_confirmed_outage_keeps_original_window_on_upgrade(self):
+        previous = self.make_monitor(offline_minutes=5)
+        eid = "binary_sensor.other"
+        self.add(eid, platform="other")
+        await previous._tick_locked(START + 5 * MIN)
+        previous._send.assert_awaited_once()
+        saved = json.loads(json.dumps(previous.state.snapshot()))
+        monitor = self.make_monitor()
+        monitor.state = AvailabilityState(saved)
+        self.states[eid] = SimpleNamespace(state="off", attributes={})
+        await monitor._tick_locked(START + 20 * MIN)
+        self.assertIn(eid, monitor.state.active)
+        monitor._send.assert_not_awaited()
+        await monitor._tick_locked(START + 25 * MIN)
+        self.assertIn("AVAILABILITY SUMMARY", monitor._send.await_args.args[0])
+        monitor._send.assert_awaited_once()
