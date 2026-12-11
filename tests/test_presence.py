@@ -20,8 +20,8 @@ class PresenceTests(unittest.TestCase):
         return decide_presence(people, positive, now, absence_since=since)
 
     def test_wifi_home_always_wins(self):
-        self.assertEqual(self.decide([], ["device_tracker.wifi_phone"]), "home")
-        self.assertEqual(self.decide([("unknown", None)], ["device_tracker.wifi_phone"]), "home")
+        self.assertEqual(self.decide([], ["device_tracker.synthetic_wifi_phone"]), "home")
+        self.assertEqual(self.decide([("unknown", None)], ["device_tracker.synthetic_wifi_phone"]), "home")
 
     def test_wifi_disconnect_alone_with_no_people_is_not_away(self):
         self.assertEqual(self.decide([], [], since=OLD), "unknown")
@@ -59,7 +59,7 @@ class PresenceTests(unittest.TestCase):
 
     def test_wifi_positive_wins_even_after_away_confirmed(self):
         people = [("work", OLD), ("unknown", None)]
-        self.assertEqual(self.decide(people, positive=["device_tracker.wifi_home"]), "home")
+        self.assertEqual(self.decide(people, positive=["device_tracker.synthetic_wifi_home"]), "home")
 
     def test_reboot_or_initialization_requires_fresh_20_minute_period(self):
         self.assertEqual(self.decide([("not_home", OLD)], since=NOW), "unknown")

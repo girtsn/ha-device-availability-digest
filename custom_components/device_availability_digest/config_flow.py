@@ -101,7 +101,7 @@ def discover_defaults(hass: HomeAssistant) -> dict[str, Any]:
         CONF_AUTO_EXCLUDE_TVS: True,
         CONF_AUTO_EXCLUDE_CAST: True,
         "stale_monitor_enabled": True,
-        "stale_notify_entity": "notify.email_girts" if "notify.email_girts" in available else (email or (available[0] if available else "")),
+        "stale_notify_entity": email or (available[0] if available else ""),
         "stale_daily_reminder_enabled": True,
         "pm25_stuck_low_window_hours": 24,
         "pm25_recovery_threshold_ugm3": 5.0,
@@ -191,11 +191,7 @@ class AvailabilityDigestOptionsFlow(config_entries.OptionsFlow):
     async def async_step_init(self, user_input: dict | None = None):
         values = {**self.config_entry.data, **self.config_entry.options}
         if not values.get("stale_notify_entity"):
-            values["stale_notify_entity"] = (
-                "notify.email_girts"
-                if self.hass.states.get("notify.email_girts")
-                else values.get(CONF_NOTIFY, "")
-            )
+            values["stale_notify_entity"] = values.get(CONF_NOTIFY, "")
         if user_input is not None:
             if not user_input.get(CONF_NOTIFY, "").startswith("notify.") or not user_input.get("stale_notify_entity", values.get("stale_notify_entity") or user_input.get(CONF_NOTIFY, "")).startswith("notify."):
                 return self.async_show_form(

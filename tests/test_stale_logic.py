@@ -171,11 +171,11 @@ class StaleLogicTests(unittest.TestCase):
 
     def test_operational_names_excluded_even_with_unrelated_entity_id(self):
         examples = [
-            ("sensor.device_1", "-1fl-sauna-tylo Standby active", None),
+            ("sensor.device_1", "sample-sauna-tylo Standby active", None),
             ("sensor.device_2", "sma-inverter-plant Active Power Limitation", "power"),
             ("sensor.device_3", "sma-inverter-plant Power Limit (I0)", "power"),
             ("sensor.device_4", "DishW-Siemens Program progress", None),
-            ("sensor.device_5", "1fl towel dryer Effective target temperature",
+            ("sensor.device_5", "sample_b towel dryer Effective target temperature",
              "temperature"),
             ("sensor.device_6", "DishW Siemens Programme Progress", "power"),
         ]
@@ -191,7 +191,7 @@ class StaleLogicTests(unittest.TestCase):
         self.assertTrue(eligible_measurement(
             "sensor.device_1", "unknown", {"device_class": "power"},
             True, None, {"stale_monitor_include"}, False,
-            friendly_name="-1fl-sauna-tylo Standby active",
+            friendly_name="sample-sauna-tylo Standby active",
         ))
 
     def test_redundant_sma_import_requires_shm2(self):

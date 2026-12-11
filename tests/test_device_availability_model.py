@@ -75,9 +75,9 @@ class DigestTests(unittest.TestCase):
 
     def test_retire_tado_zone_without_retiring_tado_api(self):
         state = AvailabilityState()
-        zone = "binary_sensor.0fl_hallway_connectivity"
+        zone = "binary_sensor.sample_a_hallway_connectivity"
         api = "binary_sensor.tado_x_api_cloud_connection_state"
-        state.observe(zone, "bad", info("0fl hallway", True), T0, W)
+        state.observe(zone, "bad", info("sample_a hallway", True), T0, W)
         state.observe(api, "bad", info("tado API", True), T0, W)
         state.confirm(zone, T0 + D, W)
         state.confirm(api, T0 + D, W)
