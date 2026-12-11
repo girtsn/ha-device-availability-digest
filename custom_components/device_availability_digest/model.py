@@ -5,6 +5,7 @@ change and restores it across HA restarts.
 """
 from __future__ import annotations
 
+from collections.abc import Callable
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
@@ -151,9 +152,12 @@ class AvailabilityState:
     def due(self, now: datetime) -> bool:
         return self.batch is not None and now >= parse(self.batch["deadline"])
 
-    def pending_due(self, now: datetime, delay: timedelta) -> list[str]:
+    def pending_due(
+        self, now: datetime, delay: timedelta | Callable[[str], timedelta],
+    ) -> list[str]:
+        """Evaluate the current policy against the original detection time."""
         return [eid for eid, data in self.pending.items()
-                if now >= parse(data["since"]) + delay]
+                if now >= parse(data["since"]) + (delay(eid) if callable(delay) else delay)]
 
     def initial_needed(self) -> bool:
         return self.batch is not None and not self.batch["immediate_sent"] and any(

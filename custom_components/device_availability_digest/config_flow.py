@@ -31,6 +31,7 @@ def _read_private_profile(filepath: str) -> dict[str, Any]:
             raise ValueError("Profile must contain a JSON object")
         keys = {
             "notify_entity", "email_subject_prefix", "offline_minutes", "window_minutes",
+            CONF_TADO_VALVE_MINUTES,
             "excluded_entities", "excluded_device_entities",
             "connectivity_entities", "auto_exclude_tvs", "auto_exclude_cast", "stale_monitor_enabled",
             "stale_notify_entity", "stale_daily_reminder_enabled",
@@ -38,6 +39,10 @@ def _read_private_profile(filepath: str) -> dict[str, Any]:
             "pm25_recovery_minutes",
         }
         result = {key: value for key, value in data.items() if key in keys}
+        if CONF_TADO_VALVE_MINUTES in result:
+            minutes = result[CONF_TADO_VALVE_MINUTES]
+            if type(minutes) is not int or not 0 <= minutes <= 1440:
+                result.pop(CONF_TADO_VALVE_MINUTES)
         for key in ("excluded_entities", "excluded_device_entities", "connectivity_entities"):
             if key in result:
                 result[key] = _split(result[key])
@@ -57,8 +62,10 @@ from .const import (
     CONF_EMAIL_SUBJECT_PREFIX,
     DEFAULT_EMAIL_SUBJECT_PREFIX,
     CONF_OFFLINE_MINUTES,
+    CONF_TADO_VALVE_MINUTES,
     CONF_WINDOW_MINUTES,
     DEFAULT_OFFLINE_MINUTES,
+    DEFAULT_TADO_VALVE_MINUTES,
     DEFAULT_WINDOW_MINUTES,
     DOMAIN,
 )
@@ -84,6 +91,7 @@ def discover_defaults(hass: HomeAssistant) -> dict[str, Any]:
         CONF_NOTIFY: email or (available[0] if available else ""),
         CONF_EMAIL_SUBJECT_PREFIX: DEFAULT_EMAIL_SUBJECT_PREFIX,
         CONF_OFFLINE_MINUTES: DEFAULT_OFFLINE_MINUTES,
+        CONF_TADO_VALVE_MINUTES: DEFAULT_TADO_VALVE_MINUTES,
         CONF_WINDOW_MINUTES: DEFAULT_WINDOW_MINUTES,
         CONF_EXCLUDED_ENTITIES: excluded,
         # Resolve any detected proxy switch to its entire registered device.
@@ -113,6 +121,10 @@ def _form(values: dict[str, Any], advanced: bool) -> vol.Schema:
     }
     if advanced:
         schema.update({
+            vol.Required(
+                CONF_TADO_VALVE_MINUTES,
+                default=values.get(CONF_TADO_VALVE_MINUTES, DEFAULT_TADO_VALVE_MINUTES),
+            ): vol.All(vol.Coerce(int), vol.Range(min=0, max=1440)),
             vol.Required(CONF_AUTO_EXCLUDE_TVS, default=values.get(CONF_AUTO_EXCLUDE_TVS, True)): bool,
             vol.Required(CONF_AUTO_EXCLUDE_CAST, default=values.get(CONF_AUTO_EXCLUDE_CAST, True)): bool,
             vol.Required("stale_monitor_enabled", default=values.get("stale_monitor_enabled", True)): bool,

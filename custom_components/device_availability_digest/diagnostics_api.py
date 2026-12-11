@@ -55,6 +55,7 @@ def ws_get_history(
     pending = [
         {"entity_id": eid, "name": data.get("name", eid),
          "integration": monitor._source_integration(eid),
+         "confirmation_minutes": monitor.confirmation_delay(eid) // timedelta(minutes=1),
          "since": data.get("since"), "area": data.get("area", "Unassigned")}
         for eid, data in sorted(monitor.state.pending.items())
     ]
