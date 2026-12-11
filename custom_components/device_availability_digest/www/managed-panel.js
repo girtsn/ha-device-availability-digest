@@ -568,6 +568,9 @@ class AvailabilityDiagnosticsManagedPanel extends HTMLElement{
         if(item.integration&&item.integration!=="unknown"){
           left.append(E("span","via "+item.integration,"muted small"));
         }
+        if(status==="PENDING"&&Number.isFinite(item.confirmation_minutes)){
+          left.append(E("span",item.confirmation_minutes+" min confirmation delay","muted small"));
+        }
         s.append(left,E("span","Since "+fmt(item.since,this._hass),"time"));
         d.append(s,E("pre",JSON.stringify(item,null,2)));current.append(d);
       }

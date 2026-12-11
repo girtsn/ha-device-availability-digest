@@ -1,5 +1,13 @@
 # Device Availability Digest
 
+## v0.3.22 — tado radiator valve alerts
+
+The monitor now waits at least **60 minutes** before confirming a tado radiator valve connection outage. The Availability dashboard shows the effective delay for each pending item. A brief interruption still appears in diagnostic history without opening an email window. A disconnection alone does not identify a firmware update.
+
+The rule uses the tado integration, a VA-series valve model (such as VA04) and the binary connectivity sensor. It works after entity renames. Both tado API checks, bridges, wall controllers and unrelated devices use the general delay. Logical zones remain excluded.
+
+Existing installations receive the valve minimum on restart. In **Configure**, set **Minimum offline delay for tado radiator valves** to 0 to use the general delay. A longer general delay always wins. Pending timers keep the original detection time across restarts and option changes. Confirmed outages remain active until recovery or normal monitoring cleanup.
+
 ## v0.3.20 — measurement semantics compatibility
 
 Exclude analytical, configuration and aggregate values from physical stale monitoring and device representatives, even with stale-monitor include labels. Retire obsolete alerts and pending notifications through existing monitoring policy. Preserve genuine physical sensor checks and Tado API connectivity. Regression tests cover unavailable, zero and negative analytical states. Live verification remains necessary.
@@ -306,6 +314,7 @@ For precise per-home overrides, optionally put a JSON file named `/config/device
 {
   "notify_entity": "notify.my_email",
   "offline_minutes": 5,
+  "tado_valve_minimum_minutes": 60,
   "window_minutes": 20,
   "auto_exclude_tvs": true,
   "auto_exclude_cast": true,
@@ -332,7 +341,7 @@ The periodic check runs roughly every 30 seconds. A device that went offline and
 
 State is saved via the Home Assistant storage API at `/config/.storage/device_availability_digest`. Keep the same persistent `/config` volume when replacing or restarting the container.
 
-After a restart the integration restores the batch deadline, confirmed incidents and pending five-minute timers, then reconciles them against live entity states. Incidents occurring entirely while HA was stopped cannot be reconstructed exactly; initial observations after startup use the startup timestamp. Notifications require a functioning `notify.*` provider. A crash after sending an email but before persisting the sent flag can produce a duplicate (best-effort, not exactly-once delivery). Very large events may produce long emails; notification services can impose message-length limits.
+After a restart the integration restores the batch deadline, confirmed incidents and pending timers, then reconciles them against live entity states. Incidents occurring entirely while HA was stopped cannot be reconstructed exactly. Initial observations after startup use the startup timestamp. Notifications require a functioning `notify.*` provider. A crash after sending an email but before persisting the sent flag can produce a duplicate. Very large events may produce long emails and notification services can impose message-length limits.
 
 Do not run the old YAML implementation at the same time; its delayed triggers/waits do not share this integration's persistent state.
 

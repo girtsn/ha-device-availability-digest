@@ -25,6 +25,7 @@ from homeassistant.util import dt as dt_util
 from .const import (
     DOMAIN, DOMAINS, UNHEALTHY_CONNECTION,
     CONF_NOTIFY, CONF_OFFLINE_MINUTES, CONF_WINDOW_MINUTES,
+    CONF_TADO_VALVE_MINUTES, DEFAULT_TADO_VALVE_MINUTES,
     CONF_EXCLUDED_ENTITIES, CONF_EXCLUDED_DEVICE_ANCHORS,
     CONF_CONNECTIVITY_ENTITIES, CONF_AUTO_EXCLUDE_TVS, CONF_AUTO_EXCLUDE_CAST,
     CONF_EMAIL_SUBJECT_PREFIX, DEFAULT_EMAIL_SUBJECT_PREFIX,
@@ -208,6 +209,9 @@ class AvailabilityDigest:
         self.notify_entity = options[CONF_NOTIFY]
         self.subject_prefix = str(options.get(CONF_EMAIL_SUBJECT_PREFIX, DEFAULT_EMAIL_SUBJECT_PREFIX)).strip()
         self.delay = timedelta(minutes=options[CONF_OFFLINE_MINUTES])
+        self.valve_delay = max(self.delay, timedelta(
+            minutes=options.get(CONF_TADO_VALVE_MINUTES, DEFAULT_TADO_VALVE_MINUTES)
+        ))
         self.window = timedelta(minutes=options[CONF_WINDOW_MINUTES])
         self.excluded_entities = set(options.get(CONF_EXCLUDED_ENTITIES, []))
         self.excluded_device_anchors = set(options.get(CONF_EXCLUDED_DEVICE_ANCHORS, []))
@@ -326,6 +330,29 @@ class AvailabilityDigest:
         return (eid.startswith("binary_sensor.")
                 and attrs.get("connectivity_scope") in {"main_api", "settings_api"}
                 and attrs.get("tado_home_id") is not None)
+
+    def confirmation_delay(self, eid: str) -> timedelta:
+        """Apply the longer minimum only to tado radiator valve connectivity."""
+        if self.valve_delay == self.delay or not eid.startswith("binary_sensor."):
+            return self.delay
+        entry = entity_registry.async_get(self.hass).async_get(eid)
+        if not entry or entry.platform != "tado" or not entry.device_id:
+            return self.delay
+        state = self.hass.states.get(eid)
+        attrs = state.attributes if state else {}
+        if attrs.get("connectivity_scope", "device") != "device":
+            return self.delay
+        # Registry metadata survives renames and an unavailable state that
+        # temporarily lacks the device class. API sensors belong to Home.
+        if (entry.translation_key != "connection_state"
+                and entry.original_device_class != "connectivity"
+                and attrs.get("device_class") != "connectivity"):
+            return self.delay
+        device = device_registry.async_get(self.hass).async_get(entry.device_id)
+        model = str(device.model or "").strip().upper() if device else ""
+        if model.startswith("VA") and len(model) == 4 and model[2:].isdigit():
+            return self.valve_delay
+        return self.delay
 
     def _is_cloud(self, eid: str, attrs: dict) -> bool:
         return eid.startswith("binary_sensor.") and (
@@ -557,7 +584,7 @@ class AvailabilityDigest:
         if self.state.due(now):
             await self._finish(now)
         changed = False
-        for eid in self.state.pending_due(now, self.delay):
+        for eid in self.state.pending_due(now, self.confirmation_delay):
             stored = self.state.pending.get(eid)
             if not stored:
                 continue
@@ -622,7 +649,9 @@ class AvailabilityDigest:
         first = outages[0]
         suffix = f" (+{len(outages) - 1} other outages)" if len(outages) > 1 else ""
         title = self._subject(f"OFFLINE: {first['name']}{suffix}")
-        message = (f"Confirmed offline for at least {int(self.delay.total_seconds() / 60)} minutes: "
+        # Use the original event even when a queued email is retried after a reload.
+        minutes = (parse(first["at"]) - parse(first["since"])) // timedelta(minutes=1)
+        message = (f"Confirmed offline for at least {minutes} minutes: "
                    f"{first['name']} ({first['area']})\n"
                    f"Entity: {first['entity_id']}\n"
                    f"First detected: {self._when(first['since'])}\n"

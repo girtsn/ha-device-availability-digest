@@ -110,3 +110,14 @@ for(const [state,label,color] of [
 assert.equal(panel._stat("Tracked people",2,"People").children[1].style.color,
   undefined,"Only the presence-state summary should have mode coloring");
 console.log("Home Presence source dates and shared status/timeline colors verified");
+
+// Reuse the managed panel harness to check both current and older payloads.
+const devices=new Element("main");
+panel._chart=()=>new Element("chart"); // Date helpers load separately in the browser.
+panel._devices(devices,{pending:[
+  {name:"Valve",since:lastHome,confirmation_minutes:60},
+  {name:"Other",since:lastHome,confirmation_minutes:5},
+  {name:"Legacy",since:lastHome}
+]});
+const delays=strings(devices).filter(value=>value.endsWith("min confirmation delay"));
+assert.deepEqual(delays,["60 min confirmation delay","5 min confirmation delay"]);

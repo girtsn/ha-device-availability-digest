@@ -30,6 +30,7 @@
           "email_subject_prefix": "Email subject prefix (e.g. [HASS])",
           "offline_minutes": "Offline confirmation delay (minutes)",
           "window_minutes": "Aggregation window (minutes)",
+          "tado_valve_minimum_minutes": "Minimum offline delay for tado radiator valves (minutes, 0 uses the general delay)",
           "auto_exclude_tvs": "Automatically exclude TVs",
           "excluded_entities": "Excluded entity IDs",
           "excluded_device_entities": "Excluded device anchors (entity IDs)",
