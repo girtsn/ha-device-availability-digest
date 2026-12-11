@@ -23,6 +23,7 @@ from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
 from .const import (
+    CONFIG_ENTRY_MINOR_VERSION, DEFAULT_OFFLINE_MINUTES,
     DOMAIN, DOMAINS, UNHEALTHY_CONNECTION,
     CONF_NOTIFY, CONF_OFFLINE_MINUTES, CONF_WINDOW_MINUTES,
     CONF_TADO_VALVE_MINUTES, DEFAULT_TADO_VALVE_MINUTES,
@@ -96,6 +97,23 @@ async def _async_register_diagnostics_panel(hass: HomeAssistant) -> None:
         )
     except (ValueError, RuntimeError):
         _LOGGER.warning("Could not register Availability diagnostics panel", exc_info=True)
+
+
+async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+    """Move the previous effective five-minute delay to 20 once, on upgrade."""
+    if entry.version != 1:
+        return False
+    if entry.minor_version < 2:
+        data, options = dict(entry.data), dict(entry.options)
+        # Match setup precedence. A saved 5 is indistinguishable from the old
+        # default. After migration, Configure can set it back permanently.
+        settings = options if CONF_OFFLINE_MINUTES in options else data
+        if settings.get(CONF_OFFLINE_MINUTES) in (None, 5, "5"):
+            settings[CONF_OFFLINE_MINUTES] = DEFAULT_OFFLINE_MINUTES
+        hass.config_entries.async_update_entry(
+            entry, data=data, options=options, minor_version=CONFIG_ENTRY_MINOR_VERSION
+        )
+    return True
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
@@ -208,7 +226,7 @@ class AvailabilityDigest:
         self.hass = hass
         self.notify_entity = options[CONF_NOTIFY]
         self.subject_prefix = str(options.get(CONF_EMAIL_SUBJECT_PREFIX, DEFAULT_EMAIL_SUBJECT_PREFIX)).strip()
-        self.delay = timedelta(minutes=options[CONF_OFFLINE_MINUTES])
+        self.delay = timedelta(minutes=options.get(CONF_OFFLINE_MINUTES, DEFAULT_OFFLINE_MINUTES))
         self.valve_delay = max(self.delay, timedelta(
             minutes=options.get(CONF_TADO_VALVE_MINUTES, DEFAULT_TADO_VALVE_MINUTES)
         ))
