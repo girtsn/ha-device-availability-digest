@@ -17,7 +17,7 @@ from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
 from .const import DOMAIN
-from .model import is_nonphysical_device
+from .model import device_metadata, is_nonphysical_device
 from .stale_logic import (
     BAD_STATES, PM25_LOW_VARIATION_HOURS, classify, eligible_measurement,
     group_for, is_pm25, pm25_low_variation_details, timeout_hours,
@@ -164,9 +164,7 @@ class StaleSensorMonitor:
         labels = _label_names(self.hass, entry)
         device = (device_registry.async_get(self.hass).async_get(entry.device_id)
                   if entry.device_id else None)
-        nonphysical = bool(device and is_nonphysical_device(
-            device.entry_type, device.manufacturer, device.model
-        ))
+        nonphysical = is_nonphysical_device(*device_metadata(device))
         category = getattr(entry.entity_category, "value", entry.entity_category)
         if not eligible_measurement(
             eid, new.state, attrs, bool(entry.device_id), category,
@@ -224,9 +222,7 @@ class StaleSensorMonitor:
                         and "stale_monitor_include" not in labels):
                     continue
                 device = devices.async_get(entry.device_id) if entry and entry.device_id else None
-                nonphysical = bool(device and is_nonphysical_device(
-                    device.entry_type, device.manufacturer, device.model
-                ))
+                nonphysical = is_nonphysical_device(*device_metadata(device))
                 category = getattr(entry.entity_category, "value", entry.entity_category) if entry else None
                 attrs = dict(state.attributes)
                 if not eligible_measurement(
