@@ -8,4 +8,4 @@
 
 This release narrows scope using Home Assistant registry metadata, not device-name guesses. For any remaining false positives, inspect **Entity settings → Integration** and the expanded dashboard detail; a provider may register a logical item as a regular device instead of a service. The bare `scope: device` field is not authoritative physical-device metadata.
 
-Update through HACS and restart Home Assistant to run the persistent-incident cleanup. Recheck the physical **1fl towel dryer** state separately; the scope fix does not prove the Tuya device's own connection status.
+Update through HACS and restart Home Assistant to run the persistent-incident cleanup. Recheck the physical **towel dryer** state separately; the scope fix does not prove the Tuya device's own connection status.

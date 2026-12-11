@@ -238,8 +238,7 @@ class AvailabilityDigest:
         self.auto_exclude_cast = options.get(CONF_AUTO_EXCLUDE_CAST, True)
         self.stale_notify_entity = (
             options.get("stale_notify_entity")
-            or ("notify.email_girts" if hass.states.get("notify.email_girts")
-                else self.notify_entity)
+            or self.notify_entity
         )
         self.last_stale_send_error: str | None = None
         self._representatives: dict[str, str] = {}

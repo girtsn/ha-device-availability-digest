@@ -1,3 +1,7 @@
+## v0.3.25 • Configuration privacy
+
+Saved recipients are preserved. When the stale recipient is absent, the configured primary notification target is used. Check the stale recipient in Options after updating if you previously relied on implicit routing.
+
 # Device Availability Digest
 
 ## v0.3.24 — Home Assistant child devices

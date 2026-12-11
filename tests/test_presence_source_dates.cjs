@@ -35,7 +35,7 @@ function strings(node,result=[]){
   return result;
 }
 const lastHome="2026-11-07T17:00:00+00:00";
-const p=panel._sourceEvidence("device_tracker.wifi_phone",{
+const p=panel._sourceEvidence("device_tracker.synthetic_wifi_phone",{
   state:"not_home",
   last_updated:"2026-11-09T07:00:00+00:00",
   attributes:{friendly_name:"Phone Wi-Fi",ip:"192.0.2.2"}
@@ -52,38 +52,38 @@ const tracker={
   state:"not_home",last_reported:"2026-11-09T08:30:00+00:00",
   last_updated:"2026-11-08T08:00:00+00:00",attributes:{}
 };
-const person=panel._sourceEvidence("person.child",{
+const personCard=panel._sourceEvidence("person.synthetic_child",{
   state:"not_home",last_updated:"2026-11-09T08:00:00+00:00",
-  attributes:{source:"device_tracker.child_gps"}
+  attributes:{source:"device_tracker.synthetic_child_gps"}
 },null,{isPerson:true,tracker});
-assert.match(strings(person).join(" "),/Last GPS tracker update/);
-assert.equal(person.children[1].children[0].children[1].dateTime,
+assert.match(strings(personCard).join(" "),/Last GPS tracker update/);
+assert.equal(personCard.children[1].children[0].children[1].dateTime,
   tracker.last_reported,"Use GPS tracker report time rather than Person update");
 
 const grid=new Element("main");
 panel._hass={states:{
   "sensor.home_presence":{state:"unknown",attributes:{
-    tracked_people:["person.child"],
+    tracked_people:["person.synthetic_child"],
     active_home_evidence:[],
-    labeled_home_sources:["device_tracker.wifi_phone","device_tracker.offline_phone"]
+    labeled_home_sources:["device_tracker.synthetic_wifi_phone","device_tracker.synthetic_offline_phone"]
   }},
-  "person.child":{
+  "person.synthetic_child":{
     state:"not_home",last_updated:"2026-11-09T08:00:00+00:00",
-    attributes:{source:"device_tracker.child_gps"}
+    attributes:{source:"device_tracker.synthetic_child_gps"}
   },
-  "device_tracker.child_gps":tracker,
-  "device_tracker.wifi_phone":{
+  "device_tracker.synthetic_child_gps":tracker,
+  "device_tracker.synthetic_wifi_phone":{
     state:"not_home",last_updated:"2026-11-09T07:00:00+00:00",
     attributes:{friendly_name:"Phone Wi-Fi"}
   },
-  "device_tracker.offline_phone":{
+  "device_tracker.synthetic_offline_phone":{
     state:"unavailable",last_updated:"2026-11-09T07:30:00+00:00",
     attributes:{friendly_name:"Offline phone"}
   }
 }};
 panel._presence(grid,{
   presence:"unknown",events:[],
-  source_last_home:{"device_tracker.wifi_phone":lastHome}
+  source_last_home:{"device_tracker.synthetic_wifi_phone":lastHome}
 });
 const full=strings(grid).join(" ");
 assert.match(full,/Phone Wi-Fi/,"Offline Wi-Fi tracker must remain in the list");

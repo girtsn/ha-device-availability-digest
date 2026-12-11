@@ -30,36 +30,36 @@ class TimestampTests(unittest.TestCase):
         self.assertIsNone(model.reported_at(obj))
 
     def test_zones_and_binary_home_states(self):
-        self.assertTrue(model.is_home_source("person.user", SimpleNamespace(state="home")))
-        self.assertTrue(model.is_home_source("device_tracker.wifi", SimpleNamespace(state="home")))
+        self.assertTrue(model.is_home_source("person.synthetic_user", SimpleNamespace(state="home")))
+        self.assertTrue(model.is_home_source("device_tracker.synthetic_wifi", SimpleNamespace(state="home")))
         self.assertTrue(model.is_home_source("binary_sensor.occupancy", SimpleNamespace(state="on")))
         self.assertTrue(model.is_home_source("input_boolean.guest_home", SimpleNamespace(state="on")))
-        self.assertFalse(model.is_home_source("device_tracker.wifi", SimpleNamespace(state="not_home")))
-        self.assertFalse(model.is_home_source("person.user", SimpleNamespace(state="unknown")))
+        self.assertFalse(model.is_home_source("device_tracker.synthetic_wifi", SimpleNamespace(state="not_home")))
+        self.assertFalse(model.is_home_source("person.synthetic_user", SimpleNamespace(state="unknown")))
         self.assertFalse(model.is_home_source("sensor.temperature", SimpleNamespace(state="21")))
         self.assertFalse(model.is_home_source("switch.random", SimpleNamespace(state="on")))
 
     def test_home_timestamp_survives_away_and_out_of_order_updates(self):
-        old = {"device_tracker.phone": EARLIER.isoformat()}
-        updated = model.latest_timestamps(old, {"device_tracker.phone": NOW.isoformat()})
-        self.assertEqual(updated["device_tracker.phone"], NOW.isoformat())
-        stale = model.latest_timestamps(updated, {"device_tracker.phone": EARLIER.isoformat()})
+        old = {"device_tracker.synthetic_phone": EARLIER.isoformat()}
+        updated = model.latest_timestamps(old, {"device_tracker.synthetic_phone": NOW.isoformat()})
+        self.assertEqual(updated["device_tracker.synthetic_phone"], NOW.isoformat())
+        stale = model.latest_timestamps(updated, {"device_tracker.synthetic_phone": EARLIER.isoformat()})
         self.assertEqual(stale, updated)
-        self.assertEqual(old["device_tracker.phone"], EARLIER.isoformat())
+        self.assertEqual(old["device_tracker.synthetic_phone"], EARLIER.isoformat())
 
     def test_invalid_timestamps_do_not_corrupt_history(self):
-        valid = {"person.user": NOW.isoformat()}
+        valid = {"person.synthetic_user": NOW.isoformat()}
         merged = model.latest_timestamps(valid, {
-            "person.user": "unknown",
-            "device_tracker.other": "not a date",
-            "device_tracker.naive": "2026-11-09T09:00:00",
+            "person.synthetic_user": "unknown",
+            "device_tracker.synthetic_other": "not a date",
+            "device_tracker.synthetic_naive": "2026-11-09T09:00:00",
         })
         self.assertEqual(merged, valid)
 
     def test_normalizes_time_zone_offsets(self):
         local = datetime(2026, 11, 9, 10, 0, tzinfo=timezone(timedelta(hours=1)))
-        merged = model.latest_timestamps({}, {"person.user": local.isoformat()})
-        self.assertEqual(merged["person.user"], NOW.isoformat())
+        merged = model.latest_timestamps({}, {"person.synthetic_user": local.isoformat()})
+        self.assertEqual(merged["person.synthetic_user"], NOW.isoformat())
 
 if __name__ == "__main__":
     unittest.main()

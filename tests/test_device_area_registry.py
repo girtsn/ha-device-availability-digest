@@ -49,7 +49,7 @@ class MetadataTests(unittest.TestCase):
     def _metadata(self, area_id):
         area_registry = AreaRegistryStub()
         device = SimpleNamespace(
-            name_by_user="1fl towel dryer",
+            name_by_user="sample_b towel dryer",
             name="Towel heater",
             area_id=area_id,
         )
@@ -67,13 +67,13 @@ class MetadataTests(unittest.TestCase):
             _source_integration=lambda eid: "tuya_local",
         )
         result = namespace["_info"](
-            monitor, "climate.1fl_towel_dryer_heating_element", {}
+            monitor, "climate.sample_b_towel_dryer_heating_element", {}
         )
         return result, area_registry.lookups
 
     def test_assigned_area_resolves_without_attribute_error(self):
         info, lookups = self._metadata("first_floor")
-        self.assertEqual(info["name"], "1fl towel dryer")
+        self.assertEqual(info["name"], "sample_b towel dryer")
         self.assertEqual(info["area"], "First floor")
         self.assertEqual(info["scope"], "device")
         self.assertEqual(info["integration"], "tuya_local")

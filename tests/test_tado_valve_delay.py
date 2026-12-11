@@ -102,6 +102,11 @@ class ValveDelayTests(unittest.IsolatedAsyncioTestCase):
         self.monitor._send = AsyncMock(return_value=True)
         return self.monitor
 
+    def test_stale_recipient_is_local_to_this_entry(self):
+        self.assertEqual(self.make_monitor().stale_notify_entity, "notify.test")
+        self.assertEqual(self.make_monitor(stale_notify_entity="notify.synthetic_backup").stale_notify_entity,
+                         "notify.synthetic_backup")
+
     def add(self, eid=VALVE, *, model="VA04", platform="tado", scope="device",
             device_class="connectivity", translation_key=None):
         self.entries[eid] = SimpleNamespace(
