@@ -39,6 +39,15 @@ def is_service_device(entry_type: object) -> bool:
     return getattr(entry_type, "value", entry_type) == "service"
 
 
+def device_metadata(device: Any) -> tuple[object, object, object]:
+    """Keep Core's neutral defaults without invoking child compatibility lookups."""
+    # Even getattr(child, "model", None) triggers Core's deprecation warning.
+    # A child keeps its own identity and does not inherit the parent's hardware.
+    if device is None or getattr(device, "parent_device_id", None) is not None:
+        return None, None, None
+    return device.entry_type, device.manufacturer, device.model
+
+
 def is_nonphysical_device(entry_type: object, manufacturer: object, model: object) -> bool:
     """Exclude logical HA services and tado heating zones, never real hardware.
 

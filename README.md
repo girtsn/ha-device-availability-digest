@@ -1,5 +1,9 @@
 # Device Availability Digest
 
+## v0.3.24 — Home Assistant child devices
+
+The availability and stale sensor monitors now check whether an entry represents a child device before reading hardware details. Child devices keep their names, areas, monitoring eligibility and existing alert delays. No configuration changes are required.
+
 ## v0.3.23 — 20-minute general confirmation
 
 The default confirmation delay is now **20 minutes** for ordinary devices and API checks. The fixed digest window still defaults to **20 minutes**. The first alert goes out on confirmation when no other outage has already triggered an alert in that window. The tado radiator valve minimum remains **60 minutes**.

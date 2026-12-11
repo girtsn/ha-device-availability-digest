@@ -32,7 +32,7 @@ from .const import (
     CONF_EMAIL_SUBJECT_PREFIX, DEFAULT_EMAIL_SUBJECT_PREFIX,
 )
 from .model import (
-    AvailabilityState, format_subject, is_nonphysical_device,
+    AvailabilityState, device_metadata, format_subject, is_nonphysical_device,
     is_optional_availability_device,
     is_link_speed_entity, is_diagnostic_entity, parse, utcnow,
 )
@@ -285,9 +285,7 @@ class AvailabilityDigest:
         """Recognize virtual HA services and tado logical heating zones."""
         did = self._device_id(eid)
         device = device_registry.async_get(self.hass).async_get(did) if did else None
-        return bool(device and is_nonphysical_device(
-            device.entry_type, device.manufacturer, device.model
-        ))
+        return is_nonphysical_device(*device_metadata(device))
 
     def _prune_unmonitored_incidents(self) -> bool:
         """Retire saved incidents and queued alerts outside today's policy.
@@ -319,7 +317,8 @@ class AvailabilityDigest:
         device = device_registry.async_get(self.hass).async_get(did)
         if not device:
             return False
-        if is_nonphysical_device(device.entry_type, device.manufacturer, device.model):
+        entry_type, manufacturer, model = device_metadata(device)
+        if is_nonphysical_device(entry_type, manufacturer, model):
             return True
         registered = [
             entry for entry in entity_registry.async_get(self.hass).entities.values()
@@ -334,7 +333,7 @@ class AvailabilityDigest:
         if not self.auto_exclude_tvs:
             return False
         description = " ".join(str(x or "") for x in (
-            device.name_by_user, device.name, device.manufacturer, device.model
+            device.name_by_user, device.name, manufacturer, model
         )).lower()
         has_media_player = any(
             entry.device_id == did and entry.entity_id.startswith("media_player.")
@@ -367,7 +366,8 @@ class AvailabilityDigest:
                 and attrs.get("device_class") != "connectivity"):
             return self.delay
         device = device_registry.async_get(self.hass).async_get(entry.device_id)
-        model = str(device.model or "").strip().upper() if device else ""
+        _, _, device_model = device_metadata(device)
+        model = str(device_model or "").strip().upper()
         if model.startswith("VA") and len(model) == 4 and model[2:].isdigit():
             return self.valve_delay
         return self.delay
